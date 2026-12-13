@@ -653,13 +653,22 @@ class AnkerX1Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         watts = max(-MAX_CHARGE_W, min(MAX_DISCHARGE_W, watts))
         async with self._lock:
             await self._ensure_connected()
-            # Switch to VPP/3rd-party mode first.
-            wr = await self._guarded(
-                self._client.write_register,
-                10064, WORK_MODE_VPP, **self._unit_kwargs
+            # Switch to VPP/3rd-party mode first, but only when the unit is not
+            # already in it (kw44). The work mode survives a reboot, so 10064 is
+            # likely kept in flash; a load-following caller writes the setpoint
+            # (10071, RAM only per Anker) every few seconds and must not rewrite
+            # 10064 each time. Read it live: coordinator data can be a poll old.
+            rr = await self._guarded(
+                self._client.read_holding_registers,
+                10064, count=1, **self._unit_kwargs
             )
-            if wr.isError():
-                raise RuntimeError(f"Failed to set VPP work mode: {wr}")
+            if rr.isError() or rr.registers[0] != WORK_MODE_VPP:
+                wr = await self._guarded(
+                    self._client.write_register,
+                    10064, WORK_MODE_VPP, **self._unit_kwargs
+                )
+                if wr.isError():
+                    raise RuntimeError(f"Failed to set VPP work mode: {wr}")
             # Write power setpoint as signed 32-bit LE at 10071.
             wr2 = await self._guarded(
                 self._client.write_registers,
