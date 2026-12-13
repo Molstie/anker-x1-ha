@@ -17,8 +17,11 @@ MAX_SCAN_INTERVAL = 600
 CONF_PV_CONNECTED = "pv_connected"
 DEFAULT_PV_CONNECTED = True
 
-MAX_CHARGE_W = 6000
-MAX_DISCHARGE_W = 6600
+# X1-H5K-S: 5000 W charge and discharge (kw44; was 6000/6600, the 6 kW model's
+# numbers). HA's planner clamps on its own max_laad_kw (5.0 kW); this is the fork's
+# outer bound for the setpoint number and async_set_battery_power.
+MAX_CHARGE_W = 5000
+MAX_DISCHARGE_W = 5000
 
 # Nominal capacity of a single Anker SOLIX X1 battery module (kWh). Total pack
 # capacity = battery_module_count (reg 10249) x this.
